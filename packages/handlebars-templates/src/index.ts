@@ -11,6 +11,12 @@ import { EOL } from 'os'
 
 type UnknownObject = Record<string, unknown>
 
+type ConvertToStringResult<T> =
+	[T] extends [null] ? null :
+		[T] extends [undefined] ? undefined :
+			[Extract<T, null | undefined>] extends [never] ? string :
+				string | Extract<T, null | undefined>
+
 async function compileTemplate(templatePath: string, hbs: typeof Handlebars) {
 	const templateSource = await fs.readFile(templatePath, { encoding: 'utf-8' })
 	return hbs.compile(templateSource)
@@ -20,10 +26,11 @@ async function compileTemplate(templatePath: string, hbs: typeof Handlebars) {
  * Load all Handlebars (*.hbs) templates from the given directory as partials.
  * @param templateDirPath path to template dir
  * @param hbs Handlebars instance
+ * @param prefix File prefix
  */
 export async function loadTemplates(templateDirPath: string, hbs: typeof Handlebars, prefix = ''): Promise<void> {
 	const files = await fs.readdir(templateDirPath)
-	
+
 	for (const file of files) {
 		const resolvedFile = path.resolve(templateDirPath, file)
 		const stat = await fs.stat(resolvedFile)
@@ -163,24 +170,23 @@ export function registerStandardHelpers(hbs: typeof Handlebars, { generator, log
 		throw new Error(`Unsupported block helper syntax for property "${options.name}" @ ${sourcePosition(options)}. Use {{#if ${options.name}}, {{#unless ${options.name}}} or {{#with ${options.name}}} instead.`)
 	})
 
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	function convertToString(value: any) {
+	function convertToString<T>(value: T): ConvertToStringResult<T> {
 		if (value === undefined) {
-			return undefined
+			return undefined as ConvertToStringResult<T>
 		}
 		if (value === null) {
-			return null
+			return null as ConvertToStringResult<T>
 		}
 		if (typeof value === 'string') {
-			return value
+			return value as ConvertToStringResult<T>
 		}
 		if (typeof value === 'object') {
-			return value.toString()
+			return String(value) as ConvertToStringResult<T>
 		}
 		if (typeof value === 'function') {
-			return value.name
+			return value.name as ConvertToStringResult<T>
 		}
-		return `${value}`
+		return `${value}` as ConvertToStringResult<T>
 	}
 	/** Convert the string argument to a class name using the generator */
 	hbs.registerHelper('className', function(name: string) {
@@ -195,10 +201,10 @@ export function registerStandardHelpers(hbs: typeof Handlebars, { generator, log
 	})
 
 	/** Convert the given name to be a safe, appropriately named identifier for the language */
-	hbs.registerHelper('identifier', function(name: string) {
+	hbs.registerHelper('identifier', function(name: unknown) {
 		// eslint-disable-next-line prefer-rest-params
 		const options = arguments[arguments.length - 1] as ActualHelperOptions
-		if (name !== undefined) {
+		if (name !== undefined && name !== null) {
 			try {
 				return generator().toIdentifier(convertToString(name))
 			} catch (error) {
@@ -211,10 +217,10 @@ export function registerStandardHelpers(hbs: typeof Handlebars, { generator, log
 	})
 
 	/** Convert the given name to a constant name */
-	hbs.registerHelper('constantName', function(name: string) {
+	hbs.registerHelper('constantName', function(name: unknown) {
 		// eslint-disable-next-line prefer-rest-params
 		const options = arguments[arguments.length - 1] as ActualHelperOptions
-		if (name !== undefined) {
+		if (name !== undefined && name !== null) {
 			return generator().toConstantName(convertToString(name))
 		} else {
 			console.warn(`constantName helper has invalid parameter "${name}" @ ${sourcePosition(options)}`)
@@ -223,8 +229,8 @@ export function registerStandardHelpers(hbs: typeof Handlebars, { generator, log
 	})
 
 	/** Capitalize the given string */
-	hbs.registerHelper('capitalize', function(value: string) {
-		if (value !== undefined) {
+	hbs.registerHelper('capitalize', function(value: unknown) {
+		if (value !== undefined && value !== null) {
 			return capitalize(convertToString(value))
 		} else {
 			return value
@@ -232,8 +238,8 @@ export function registerStandardHelpers(hbs: typeof Handlebars, { generator, log
 	})
 
 	/** Uppercase the given string */
-	hbs.registerHelper('upperCase', function(value: string) {
-		if (value !== undefined) {
+	hbs.registerHelper('upperCase', function(value: unknown) {
+		if (value !== undefined && value !== null) {
 			return convertToString(value).toLocaleUpperCase()
 		} else {
 			return value
@@ -241,8 +247,8 @@ export function registerStandardHelpers(hbs: typeof Handlebars, { generator, log
 	})
 
 	/** Lowercase the given string */
-	hbs.registerHelper('lowerCase', function(value: string) {
-		if (value !== undefined) {
+	hbs.registerHelper('lowerCase', function(value: unknown) {
+		if (value !== undefined && value !== null) {
 			return convertToString(value).toLocaleLowerCase()
 		} else {
 			return value
@@ -250,8 +256,8 @@ export function registerStandardHelpers(hbs: typeof Handlebars, { generator, log
 	})
 
 	/** Camel case the given string */
-	hbs.registerHelper('camelCase', function(value: string) {
-		if (value !== undefined) {
+	hbs.registerHelper('camelCase', function(value: unknown) {
+		if (value !== undefined && value !== null) {
 			return camelCase(convertToString(value))
 		} else {
 			return value
@@ -259,8 +265,8 @@ export function registerStandardHelpers(hbs: typeof Handlebars, { generator, log
 	})
 
 	/** Pascal case the given string */
-	hbs.registerHelper('pascalCase', function(value: string) {
-		if (value !== undefined) {
+	hbs.registerHelper('pascalCase', function(value: unknown) {
+		if (value !== undefined && value !== null) {
 			return pascalCase(convertToString(value))
 		} else {
 			return value
@@ -268,8 +274,8 @@ export function registerStandardHelpers(hbs: typeof Handlebars, { generator, log
 	})
 
 	/** Snake case the given string */
-	hbs.registerHelper('snakeCase', function(value: string) {
-		if (value !== undefined) {
+	hbs.registerHelper('snakeCase', function(value: unknown) {
+		if (value !== undefined && value !== null) {
 			return snakeCase(convertToString(value))
 		} else {
 			return value
@@ -277,40 +283,40 @@ export function registerStandardHelpers(hbs: typeof Handlebars, { generator, log
 	})
 
 	/** All caps snake case the given string */
-	hbs.registerHelper('allCapsSnakeCase', function(value: string) {
-		if (value !== undefined) {
+	hbs.registerHelper('allCapsSnakeCase', function(value: unknown) {
+		if (value !== undefined && value !== null) {
 			return constantCase(convertToString(value))
 		} else {
 			return value
 		}
 	})
 
-	hbs.registerHelper('sentenceCase', function(value: string) {
-		if (value !== undefined) {
+	hbs.registerHelper('sentenceCase', function(value: unknown) {
+		if (value !== undefined && value !== null) {
 			return sentenceCase(convertToString(value))
 		} else {
 			return value
 		}
 	})
 
-	hbs.registerHelper('capitalCase', function(value: string) {
-		if (value !== undefined) {
+	hbs.registerHelper('capitalCase', function(value: unknown) {
+		if (value !== undefined && value !== null) {
 			return capitalCase(convertToString(value))
 		} else {
 			return value
 		}
 	})
 
-	hbs.registerHelper('plural', function(value: string) {
-		if (value !== undefined) {
+	hbs.registerHelper('plural', function(value: unknown) {
+		if (value !== undefined && value !== null) {
 			return pluralize(convertToString(value))
 		} else {
 			return value
 		}
 	})
 
-	hbs.registerHelper('singular', function(value: string) {
-		if (value !== undefined) {
+	hbs.registerHelper('singular', function(value: unknown) {
+		if (value !== undefined && value !== null) {
 			return pluralize.singular(convertToString(value))
 		} else {
 			return value
@@ -319,19 +325,18 @@ export function registerStandardHelpers(hbs: typeof Handlebars, { generator, log
 
 	hbs.registerHelper('concat', function() {
 		const values = []
-		for (let i = 0; i < arguments.length - 1; i++) { /* Remove HelperOptions */
-			// eslint-disable-next-line prefer-rest-params
-			values.push(convertToString(arguments[i]))
+		// eslint-disable-next-line prefer-rest-params
+		const args = arguments
+		for (let i = 0; i < args.length - 1; i++) { /* Remove HelperOptions */
+			if (args[i] !== undefined && args[i] !== null) {
+				values.push(convertToString(args[i]))
+			}
 		}
-		if (values !== undefined) {
-			return values.join('')
-		} else {
-			return values[0]
-		}
+		return values.join('')
 	})
 
 	/** Format the given string as a string literal, including quotes as required */
-	hbs.registerHelper('stringLiteral', function(value: string) {
+	hbs.registerHelper('stringLiteral', function(value: unknown) {
 		// eslint-disable-next-line prefer-rest-params
 		const options = arguments[arguments.length - 1] as ActualHelperOptions
 		if (value === null || value === undefined || typeof value !== 'object') {
@@ -368,8 +373,8 @@ export function registerStandardHelpers(hbs: typeof Handlebars, { generator, log
 	})
 
 	/** Convert a string to a "safe" string for Handlebars. Useful for outputting {} characters. */
-	hbs.registerHelper('safe', function(value: string) {
-		return new Handlebars.SafeString(convertToString(value))
+	hbs.registerHelper('safe', function(value: unknown) {
+		return new Handlebars.SafeString(value === undefined || value === null ? '' : convertToString(value))
 	})
 
 	/** A custom 'if' helper that detects errors in template usage */
@@ -612,7 +617,7 @@ export function registerStandardHelpers(hbs: typeof Handlebars, { generator, log
 			return typeof options.inverse === 'function' ? options.inverse(this) : false
 		}
 	})
-	
+
 	hbs.registerHelper('ifdef', function(this: UnknownObject, value: unknown) {
 		// eslint-disable-next-line prefer-rest-params
 		const options = arguments[arguments.length - 1] as ActualHelperOptions
@@ -1255,6 +1260,6 @@ function registerPropertyTypeHelper(name: string, schemaType: CodegenSchemaType 
 			}
 			return false
 		}
-		
+
 	})
 }

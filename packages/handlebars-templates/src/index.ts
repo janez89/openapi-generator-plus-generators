@@ -763,23 +763,19 @@ export function registerStandardHelpers(hbs: typeof Handlebars, { generator, log
 		}
 	})
 
-	/** Output the first parameter, unless it's null, in which case output the second (default) paramter. */
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	hbs.registerHelper('coalesce', function(value: any, defaultValue: any) {
+	/** Output the first parameter, unless it's null, in which case output the second (default) parameter. */
+	hbs.registerHelper('coalesce', function(value: unknown, defaultValue: unknown) {
 		// eslint-disable-next-line prefer-rest-params
 		const options = arguments[arguments.length - 1] as ActualHelperOptions
 		if (arguments.length !== 3) {
 			throw new Error(`ifcontains helper must be called with two arguments @ ${sourcePosition(options)}`)
 		}
 
-		if (value === undefined) {
-			throw new Error(`coalesce helper called with undefined first argument @ ${sourcePosition(options)}`)
-		}
 		if (defaultValue === undefined) {
 			throw new Error(`coalesce helper called with undefined second argument @ ${sourcePosition(options)}`)
 		}
 
-		if (value !== null) {
+		if (value !== undefined && value !== null) {
 			return value
 		} else {
 			return defaultValue
